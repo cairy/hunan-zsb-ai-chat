@@ -20,8 +20,10 @@
 
 - 日志与 Filter：`backend/logging_config.py`
 - 绑定与打点：`backend/services/domain/chat/turn/_turn_helpers.py`（`bind_chat_trace`、`log_chat_phase`）
-- JSON 单轮编排:`backend/services/domain/chat/turn/json_turn.py`（`run_json_turn`）
+- JSON 单轮编排：`backend/services/domain/chat/turn/json_turn.py`（`run_json_turn`）
 - SSE：`backend/services/domain/chat/turn/stream_turn.py`（`run_stream_turn`；`turn_total` 在 resolve 结束时可带 `path=stream_resolve`）
+
+整体排期与下一项优先级见 `backend/docs/backend-optimization-status.md`。
 
 ## 排查示例
 

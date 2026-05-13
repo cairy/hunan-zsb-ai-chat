@@ -73,9 +73,9 @@
 
 完成代码修改后，主动检查并同步更新相关文档：
 
-- **API / 模型变更** → 更新 `README.md` 架构描述、`ARCHITECTURE.md` 链路图、注释示例。
-- **配置变更** → 同步更新 `backend/.env.example` 与 `README.md` 配置章节。
-- **架构/流程变更** → 同步更新 `ARCHITECTURE.md` 中的链路图与服务边界。
+- **API / 模型变更** → 更新 `CLAUDE.md` 架构描述、注释示例。
+- **配置变更** → 同步更新 `backend/.env.example` 与 `CLAUDE.md` 配置章节。
+- **架构/流程变更** → 同步更新 `CLAUDE.md` 中的链路图与服务边界。
 - **新建/重命名模块** → 确保文件头 docstring 与实际职责一致。
 
 文档不是事后补的，代码与文档视为同一变更的一部分。

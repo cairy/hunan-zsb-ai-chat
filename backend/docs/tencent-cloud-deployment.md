@@ -116,7 +116,18 @@
 
 #### 1. 准备代码包
 
-在 **`backend` 目录下** 安装依赖并打 zip，使 **zip 根目录** 同时包含 `main.py`、`scf_bootstrap`、业务包等（与 [启动文件说明](https://cloud.tencent.com/document/product/583/56126) 一致）：
+在 **`backend` 目录下** 安装依赖并打 zip，使 **zip 根目录** 同时包含 `main.py`、`scf_bootstrap`、业务包等（与 [启动文件说明](https://cloud.tencent.com/document/product/583/56126) 一致）。
+
+**一键脚本**（推荐，等价于下方手动命令）：
+
+```bash
+bash backend/pack.sh
+# 输出：项目根目录下的 deployment.zip
+```
+
+脚本会清空并重建 `backend/vendor/`，再覆盖写入 `deployment.zip`，避免旧依赖残留。
+
+**手动等价命令**：
 
 ```bash
 cd backend
@@ -125,7 +136,9 @@ cd backend
 pip install -r requirements-scf.txt -t ./vendor
 
 # 从 backend 根目录打包（根目录内即为 main.py、scf_bootstrap、services/…）
-zip -r ../deployment.zip . -x ".env" -x "data/*" -x "*/__pycache__/*" -x "*.pyc" -x ".pytest_cache/*"
+zip -r ../deployment.zip . \
+    -x ".env" -x "data/*" -x "*/__pycache__/*" -x "*.pyc" \
+    -x ".pytest_cache/*" -x ".mypy_cache/*" -x ".ruff_cache/*" -x "*.zip"
 cd ..
 # 得到项目根目录下的 deployment.zip
 ```

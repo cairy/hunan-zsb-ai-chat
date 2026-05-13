@@ -729,7 +729,7 @@ async def rate_limit_check(user_id: str, endpoint: str) -> bool:
 
 ### 12.3 验收标准
 
-提示词工程、上传接口与架构对齐的验收细则在 CI 与代码评审中分别校验。
+提示词工程、上传接口与架构对齐的验收细则见 [backend/docs/acceptance-criteria.md](backend/docs/acceptance-criteria.md)。
 
 ---
 
