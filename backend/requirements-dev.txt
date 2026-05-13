@@ -1,0 +1,8 @@
+# 可选开发依赖：本地 ``pip install -r backend/requirements-dev.txt``
+# Ruff 亦可通过 ``pip install ruff`` 单独安装（CI 与 pre-commit 自带版本）。
+
+ruff>=0.15
+mypy>=1.8
+types-PyYAML>=6.0
+pytest>=7.0
+pytest-asyncio>=0.24.0

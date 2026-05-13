@@ -1,0 +1,61 @@
+<!-- 聊天页面 -->
+<view class="chat-container">
+  <!-- 导航栏 -->
+  <view class="nav-bar">
+    <view class="nav-title">专升本AI助手</view>
+  </view>
+
+  <view wx:if="{{sessionError}}" class="session-bar">
+    <text class="session-bar-text">未连接服务，发送消息时将自动重试</text>
+    <button class="session-bar-btn" bindtap="onRetrySession" size="mini">重试</button>
+  </view>
+
+  <!-- 消息列表区域 -->
+  <scroll-view
+    class="message-list"
+    scroll-y
+    scroll-into-view="{{scrollToView}}"
+    show-scrollbar="{{true}}"
+  >
+    <view class="message-wrapper">
+      <block wx:for="{{messages}}" wx:key="id">
+        <chat-message
+          id="msg-{{item.id}}"
+          type="{{item.type}}"
+          content="{{item.content}}"
+          timestamp="{{item.timestamp}}"
+          status="{{item.status}}"
+          sources="{{item.sources || []}}"
+        />
+      </block>
+
+      <!-- 加载指示器 -->
+      <view wx:if="{{isLoading}}" class="loading-indicator">
+        <view class="loading-dot"></view>
+        <view class="loading-dot"></view>
+        <view class="loading-dot"></view>
+      </view>
+    </view>
+
+    <!-- 底部占位，用于滚动定位 -->
+    <view id="bottom-anchor" class="bottom-anchor"></view>
+  </scroll-view>
+
+  <!-- 输入区域 -->
+  <chat-input
+    value="{{inputValue}}"
+    disabled="{{isLoading}}"
+    placeholder="请输入您的问题..."
+  bind:input="onInputChange"
+    bind:send="onSendMessage"
+    bind:stop="onInputStop"
+    bind:focus="onInputFocus"
+    bind:blur="onInputBlur"
+  />
+
+  <!-- 快捷语句区域 -->
+  <quick-actions
+    actions="{{quickActions}}"
+    bind:select="onQuickActionTap"
+  />
+</view>

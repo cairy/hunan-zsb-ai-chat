@@ -1,0 +1,35 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Secrets & local env
+backend/.env
+backend/.env.sfc
+backend/.env.scf
+*.local
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Database
+*.db
+*.sqlite3
+data/
+backend/data/
+
+# Build artifacts
+deployment.zip
+backend/vendor/
+
+# Worktrees
+.worktrees/
+
+# Local-only docs (政策原文等本地参考文件)
+docs/2026/

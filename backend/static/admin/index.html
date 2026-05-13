@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>知识库管理后台</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    input, select, button { padding: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; font-size: 14px; text-align: left; }
+    th { background: #f6f6f6; }
+    .danger { color: #b42318; }
+    .progress-wrap { margin-top: 6px; max-width: 200px; }
+    .progress-bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #2563eb; transition: width 0.25s ease; }
+    .progress-text { font-size: 11px; color: #555; margin-top: 3px; line-height: 1.35; }
+    .poll-hint { font-size: 12px; color: #666; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h1>知识库管理后台</h1>
+  <p style="margin: 0 0 16px 0;"><a href="/admin/zsb">省考结构化数据管理</a>（ZSB 数据集、同步、记录）</p>
+
+  <div class="card">
+    <h3>鉴权</h3>
+    <div class="row">
+      <input id="token" type="password" placeholder="输入 Bearer Token">
+      <button id="saveToken">保存 Token</button>
+      <button id="refresh">刷新文档列表</button>
+    </div>
+    <div id="authTip"></div>
+  </div>
+
+  <div class="card">
+    <h3>上传并索引</h3>
+    <div class="row">
+      <input id="file" type="file" accept=".pdf,.doc,.docx,.txt,.md" style="min-width: 200px;">
+      <input id="sourceUrl" type="url" placeholder="来源链接（可选）" style="min-width: 280px;">
+    </div>
+    <div class="row">
+      <input id="title" type="text" placeholder="标题（可选，默认使用文件名）" style="min-width: 200px;">
+      <input id="publishDate" type="date" placeholder="发布日期（可选）">
+      <select id="sourceType">
+        <option value="official">官方</option>
+        <option value="school">高校</option>
+        <option value="other">其他</option>
+      </select>
+      <button id="uploadBtn">上传</button>
+    </div>
+    <div style="font-size: 12px; color: #666; margin-top: 8px;">
+      支持格式：.pdf, .doc, .docx, .txt, .md | 大小限制：20MB | 若填来源链接须以 http:// 或 https:// 开头
+    </div>
+    <div id="uploadTip"></div>
+  </div>
+
+  <div class="card">
+    <h3 class="danger">危险操作</h3>
+    <p style="font-size: 13px; color: #555; margin: 0 0 8px 0;">删除并重建向量库集合（如 Milvus 结构升级后）。将清空全部向量，并将所有文档标为待重建索引。</p>
+    <div class="row">
+      <input id="vectorResetConfirm" type="text" placeholder="输入 RESET 确认" style="min-width: 160px;">
+      <button id="vectorResetBtn" type="button">重置向量库</button>
+    </div>
+    <div id="vectorResetTip" style="font-size: 12px; margin-top: 6px;"></div>
+  </div>
+
+  <div class="card">
+    <h3>文档列表</h3>
+    <div id="listPollHint" class="poll-hint"></div>
+    <table>
+      <thead>
+      <tr>
+        <th>Document ID</th>
+        <th>标题</th>
+        <th>溯源信息</th>
+        <th>发布日期</th>
+        <th>状态</th>
+        <th>Chunks</th>
+        <th>更新时间</th>
+        <th>操作</th>
+      </tr>
+      </thead>
+      <tbody id="docTableBody"></tbody>
+    </table>
+  </div>
+
+  <script src="/admin/static/app.js?v=2"></script>
+</body>
+</html>

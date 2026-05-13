@@ -1,0 +1,29 @@
+<!-- 消息气泡组件 -->
+<view class="message-container {{type === 'user' ? 'message-user' : 'message-ai'}}">
+  <view wx:if="{{type === 'ai'}}" class="avatar ai-avatar">
+    <text class="avatar-text">AI</text>
+  </view>
+
+  <view class="message-content-wrapper">
+    <view class="message-bubble {{type === 'user' ? 'bubble-user' : 'bubble-ai'}} {{status === 'error' ? 'bubble-error' : ''}} {{isMarkdown ? 'bubble-markdown' : ''}}">
+      <rich-text wx:if="{{isMarkdown}}" class="message-rich-text" nodes="{{richTextNodes}}" user-select></rich-text>
+      <text wx:else class="message-text" user-select>{{content}}</text>
+
+      <view wx:if="{{status === 'sending'}}" class="status-indicator">
+        <view class="spinner"></view>
+      </view>
+
+      <view wx:if="{{status === 'error'}}" class="status-error">
+        <text class="error-icon">!</text>
+      </view>
+    </view>
+
+    <view class="message-meta">
+      <text class="timestamp">{{formatTime}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{type === 'user'}}" class="avatar user-avatar">
+    <text class="avatar-text">我</text>
+  </view>
+</view>

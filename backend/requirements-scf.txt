@@ -1,0 +1,25 @@
+# 腾讯云函数（SCF）：无 Chroma、无 sentence-transformers、无 pytest/alembic
+# 含 pymilvus：VECTOR_PROVIDER=cloud（Milvus / Zilliz；Zilliz 产品侧兼容 Milvus 2.6.x）
+# 含 pymysql：生产 DATABASE_URL=mysql+pymysql://...；如改 PostgreSQL 改装 psycopg2-binary
+# 安装：pip install -r requirements-scf.txt -t ./vendor
+
+openai>=1.0.0
+aiohttp>=3.9.0
+
+fastapi>=0.104.0
+uvicorn>=0.24.0
+pydantic-settings>=2.0.0
+# v3 起 JsonFormatter 由 pythonjsonlogger.json 暴露；钉 >=3.1 避免冷启动解析到 v2.x
+python-json-logger>=3.1.0
+
+sse-starlette>=1.6.0
+python-multipart>=0.0.9
+
+sqlmodel>=0.0.14
+PyYAML>=6.0.0
+cachetools>=5
+pymilvus>=2.6.0,<2.7.0
+
+# 生产 DB 驱动：MySQL（默认）；切 PG 时把下面两行换成 psycopg2-binary
+pymysql>=1.1.0
+cryptography>=41.0.0

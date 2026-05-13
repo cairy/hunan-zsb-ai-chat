@@ -1,0 +1,122 @@
+/* 输入框组件样式 */
+.input-container {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 30rpx;
+  background-color: #ffffff;
+  border-top: 1rpx solid #f0f0f0;
+}
+
+.input-focused {
+  background-color: #ffffff;
+}
+
+/* 输入包装器 */
+.input-wrapper {
+  flex: 1;
+  position: relative;
+  background-color: #f3f4f6;
+  border-radius: 44rpx;
+  padding: 16rpx 32rpx;
+  min-height: 80rpx;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border: 1rpx solid transparent;
+  transition: all 0.2s ease;
+}
+
+.input-container.input-focused .input-wrapper {
+  background-color: #ffffff;
+  border-color: #007aff;
+}
+
+/* 文本输入框 */
+.input-textarea {
+  width: 100%;
+  min-height: 44rpx;
+  max-height: 160rpx;
+  font-size: 30rpx;
+  line-height: 1.4;
+  color: #1f2937;
+  background: transparent;
+}
+
+.input-placeholder {
+  color: #a0aec0;
+  font-size: 30rpx;
+}
+
+/* 字数统计 */
+.char-count {
+  position: absolute;
+  right: 20rpx;
+  bottom: 8rpx;
+  font-size: 18rpx;
+  color: #cbd5e0;
+  background-color: transparent;
+  padding: 2rpx 4rpx;
+}
+
+/* 发送按钮 */
+.send-btn {
+  margin-left: 20rpx;
+  width: 64rpx !important;
+  height: 64rpx !important;
+  min-width: 64rpx !important;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.send-btn-active {
+  background-color: #007aff;
+  color: #ffffff;
+  box-shadow: 0 4rpx 12rpx rgba(0, 122, 255, 0.2);
+}
+
+.send-btn-active:active {
+  transform: scale(0.85);
+  background-color: #0063ce;
+  box-shadow: 0 2rpx 4rpx rgba(0, 122, 255, 0.15);
+}
+
+.send-btn-disabled {
+  background-color: #f0f0f2;
+  color: #c4c4c6;
+}
+
+.send-btn-stop {
+  background-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 4rpx 12rpx rgba(239, 68, 68, 0.2);
+}
+
+.send-btn-stop:active {
+  transform: scale(0.85);
+  background-color: #dc2626;
+  box-shadow: 0 2rpx 4rpx rgba(239, 68, 68, 0.15);
+}
+
+.stop-icon {
+  font-size: 28rpx;
+  line-height: 1;
+  margin-top: 0;
+}
+
+.send-icon {
+  font-size: 36rpx;
+  font-weight: bold;
+  line-height: 1;
+  margin-top: -2rpx; /* 视觉对齐微调 */
+}
+
+/* 安全区域占位已通过外部布局处理，此处简化 */
+.safe-area-bottom {
+  display: none;
+}

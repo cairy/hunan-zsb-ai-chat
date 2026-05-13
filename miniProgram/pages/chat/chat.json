@@ -1,0 +1,10 @@
+{
+  "usingComponents": {
+    "chat-message": "../../components/chat-message/chat-message",
+    "chat-input": "../../components/chat-input/chat-input",
+    "quick-actions": "../../components/quick-actions/quick-actions"
+  },
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "renderer": "webview"
+}

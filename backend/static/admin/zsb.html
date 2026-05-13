@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>省考结构化数据管理</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    input, select, button, textarea { padding: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; font-size: 14px; text-align: left; word-break: break-all; }
+    th { background: #f6f6f6; }
+    .danger { color: #b42318; }
+    .muted { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>省考结构化数据管理</h1>
+  <p style="margin: 0 0 16px 0;"><a href="/admin/knowledge">返回知识库管理</a></p>
+
+  <div class="card">
+    <h3>鉴权</h3>
+    <div class="row">
+      <input id="token" type="password" placeholder="输入 Bearer Token" style="min-width: 220px;" />
+      <button id="saveToken" type="button">保存 Token</button>
+      <button id="loadAll" type="button">重新加载</button>
+    </div>
+    <div id="authTip"></div>
+  </div>
+
+  <div class="card">
+    <h3>数据集（<span class="muted">禁止改 key；可改标题、自助 URL 与说明</span>）</h3>
+    <div id="datasetsWrap"></div>
+  </div>
+
+  <div class="card" id="editCard" style="display: none;">
+    <h3>编辑数据集</h3>
+    <input type="hidden" id="editKey" value="" />
+    <div class="row">
+      <label>dataset_key</label>
+      <code id="editKeyDisplay"></code>
+    </div>
+    <div class="row">
+      <label style="width: 120px;">title</label>
+      <input id="editTitle" type="text" style="flex: 1; min-width: 200px;" />
+    </div>
+    <div class="row">
+      <label style="width: 120px; align-self: start;">user_self_service_url</label>
+      <input id="editUrl" type="url" style="flex: 1; min-width: 200px;" />
+    </div>
+    <div class="row">
+      <label style="width: 120px; align-self: start;">user_howto_steps</label>
+      <textarea id="editHowto" rows="4" style="flex: 1; min-width: 200px;"></textarea>
+    </div>
+    <div class="row">
+      <label style="width: 120px;">short_hint</label>
+      <input id="editShort" type="text" style="flex: 1; min-width: 200px;" />
+    </div>
+    <div class="row">
+      <button id="saveEdit" type="button">保存</button>
+      <span id="editTip"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>拉取省平台并入库</h3>
+    <p class="muted">后台执行，可耗时数分钟。完成后请点「同步记录」刷新。生产环境请留意证书与超时。</p>
+    <div class="row">
+      <label>目标</label>
+      <select id="syncTarget">
+        <option value="all">all 全量</option>
+        <option value="enrollment">enrollment 招生院校</option>
+        <option value="examination">examination 考试科目</option>
+        <option value="schedule">schedule 关键日程</option>
+        <option value="zydk">zydk 专本对应</option>
+      </select>
+      <label><input type="checkbox" id="verifySsl" checked /> 校验 HTTPS 证书</label>
+      <button id="syncBtn" type="button" class="danger">提交同步</button>
+    </div>
+    <div id="syncTip"></div>
+  </div>
+
+  <div class="card">
+    <h3>最近同步记录</h3>
+    <div class="row">
+      <label>仅某数据集</label>
+      <input id="runFilter" type="text" placeholder="dataset_key 可空" style="min-width: 200px;" />
+      <button id="loadRuns" type="button">刷新</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>dataset_key</th>
+          <th>状态</th>
+          <th>行数</th>
+          <th>来源备注</th>
+        </tr>
+      </thead>
+      <tbody id="runsBody"></tbody>
+    </table>
+  </div>
+
+  <script src="/admin/static/zsb.js" defer></script>
+</body>
+</html>

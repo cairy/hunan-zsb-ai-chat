@@ -1,0 +1,16 @@
+#!/bin/bash
+# 腾讯云 SCF **Web 函数** 启动文件；平台仅识别此文件名。
+# 文档： https://cloud.tencent.com/document/product/583/56126
+# 须可执行(755)、换行符 LF、监听 0.0.0.0:9000。
+# 下述 Python 解释器路径需与云函数**运行环境版本**一致（见控制台「标准语言环境绝对路径」表）。
+set -e
+export PORT=9000
+CODE_ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$CODE_ROOT"
+# 与文档「准备代码包」：pip install -r requirements-scf.txt -t ./vendor
+if [ -d "$CODE_ROOT/vendor" ]; then
+  export PYTHONPATH="$CODE_ROOT/vendor:$CODE_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+else
+  export PYTHONPATH="$CODE_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+fi
+exec /var/lang/python310/bin/python3.10 -m uvicorn main:app --host 0.0.0.0 --port 9000

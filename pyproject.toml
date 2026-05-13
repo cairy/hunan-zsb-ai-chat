@@ -1,0 +1,27 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["backend"]
+
+[tool.ruff.lint]
+# 先以 E/F 与历史告警范围对齐；isort、pyupgrade、bugbear 等可在后续迭代逐步打开。
+select = ["E", "F"]
+# 行长与既有大量文档串/表格行暂不强制，避免一次性数千处格式化；后续可收紧并跑 format。
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# 脚本在修改 sys.path 之后再 import 项目包
+"backend/scripts/**" = ["E402"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "auto"
+
+# 全量 mypy 尚未清零；本地可运行: pip install -r backend/requirements-dev.txt && mypy backend
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+explicit_package_bases = true
+mypy_path = "backend"
+files = ["backend"]
+exclude = "(^backend/tests/|^backend/scripts/)"

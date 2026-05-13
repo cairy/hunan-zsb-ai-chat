@@ -1,0 +1,24 @@
+# 结构化查表：用户侧展示与列表策略（按 Zsb 数据集 dataset_key 索引）
+# 与 backend/config/ Python 包同级的 settings/ 目录，避免与 config 包名冲突
+# 修改后需与 zsb_data_repo 中 ZSB_DATASET_* 与 ingest 约定一致
+version: 1
+
+# 未在 profiles 中写明的列表类字段可回退到此处
+defaults:
+  # <=0：展示层不截断长列表（与招生院校等「全量列出」类一致）
+  list_max_items: 0
+
+profiles:
+  # 与 ZSB_DATASET_ENROLLMENT（招生院校）对应：须给出政策/附件引用，便于用户核对
+  hneao_enrollment_schools:
+    citation: "《湖南省2026年普通高等学校专升本考试招生工作实施方案》附件1《招生高校名单》"
+    list_max_items: 0
+
+  # 与 ZSB_DATASET_ZYDK 对应：专科→本科行可能很多，限制 DB 与回复去重后条数（须 >=1，避免全表扫）
+  hneao_zydk:
+    list_max_items: 20
+
+  # 与 ZSB_DATASET_COMPETITION_EXEMPTION 对应：免试竞赛赛项与专科专业类对应关系
+  hneao_competition_exemption:
+    citation: "《湖南省2026年普通高等学校专升本考试招生工作实施方案》附件4《免试竞赛赛项对应专科专业类汇总表》"
+    list_max_items: 40

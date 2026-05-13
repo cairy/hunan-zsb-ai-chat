@@ -1,0 +1,64 @@
+/* 快捷语句组件样式 */
+.quick-actions-container {
+  background-color: #ffffff;
+  border-top: 1rpx solid #f5f7fa;
+  padding: 24rpx 0;
+  padding-bottom: calc(24rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+}
+
+.quick-actions-scroll {
+  white-space: nowrap;
+}
+
+.quick-actions-list {
+  display: inline-flex;
+  padding: 0 32rpx;
+}
+
+/* 快捷语句项 */
+.quick-action-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 14rpx 32rpx;
+  margin-right: 20rpx;
+  background-color: #f7fafc;
+  border-radius: 40rpx;
+  border: 1rpx solid #edf2f7;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.02);
+}
+
+.quick-action-item:last-child {
+  margin-right: 32rpx;
+}
+
+.quick-action-item:active {
+  transform: scale(0.94);
+  background-color: #edf2f7;
+  border-color: #4a90d9;
+}
+
+.quick-action-highlight {
+  background: linear-gradient(135deg, #fffaf0 0%, #fff4e5 100%);
+  border-color: #feebc8;
+}
+
+.quick-action-highlight .quick-action-label {
+  color: #dd6b20;
+}
+
+/* 图标 */
+.quick-action-icon {
+  font-size: 28rpx;
+  margin-right: 10rpx;
+}
+
+/* 标签文字 */
+.quick-action-label {
+  font-size: 26rpx;
+  color: #4a5568;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
+}

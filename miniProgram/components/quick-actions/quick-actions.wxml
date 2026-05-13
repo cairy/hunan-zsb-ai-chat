@@ -1,0 +1,22 @@
+<!-- 快捷语句组件 -->
+<view class="quick-actions-container">
+  <scroll-view
+    class="quick-actions-scroll"
+    scroll-x
+    enhanced
+    show-scrollbar="{{false}}"
+  >
+    <view class="quick-actions-list">
+      <view
+        wx:for="{{actions}}"
+        wx:key="id"
+        class="quick-action-item {{item.highlight ? 'quick-action-highlight' : ''}}"
+        data-action="{{item}}"
+        bind:tap="onActionTap"
+      >
+        <text class="quick-action-icon" wx:if="{{item.icon}}">{{item.icon}}</text>
+        <text class="quick-action-label">{{item.label}}</text>
+      </view>
+    </view>
+  </scroll-view>
+</view>

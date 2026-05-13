@@ -1,0 +1,35 @@
+# 纯 Git 远端、无 GitHub/GitLab CI 时：用 pre-commit + pre-push 在本地把关。
+#
+# 安装（你已装 pre-commit 时，补装 push 钩子即可）：
+#   pre-commit install --hook-type pre-commit --hook-type pre-push
+#
+# Ruff 规则见仓库根目录 ``pyproject.toml``（当前 E/F，E501 行长暂不强制）。
+
+default_install_hook_types: [pre-commit, pre-push]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      # 仅挂在 commit：避免 ``pre-push`` 阶段对全仓库跑格式类钩子（与 pytest 叠在一起会误报失败、且改动面过大）
+      - id: trailing-whitespace
+        stages: [pre-commit]
+      - id: end-of-file-fixer
+        stages: [pre-commit]
+
+  - repo: local
+    hooks:
+      - id: backend-pytest
+        name: backend pytest (exclude integration)
+        # Git 触发钩子时不会 source .venv，必须用仓库内解释器，否则会报「找不到 pytest」导致无法 push
+        entry: bash -c 'ROOT="$(git rev-parse --show-toplevel)" && cd "$ROOT/backend" && exec "$ROOT/.venv/bin/python" -m pytest tests/ --ignore=tests/integration -q'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.12
+    hooks:
+      - id: ruff
+        args: [backend]
+        pass_filenames: false

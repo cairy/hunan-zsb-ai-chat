@@ -1,0 +1,47 @@
+<!-- 输入框组件 -->
+<view class="input-container {{isFocused ? 'input-focused' : ''}}">
+  <view class="input-wrapper">
+    <!-- 输入区域 -->
+    <textarea
+      class="input-textarea"
+      value="{{value}}"
+      placeholder="{{placeholder}}"
+      placeholder-class="input-placeholder"
+      maxlength="{{maxLength}}"
+      disabled="{{disabled}}"
+      confirm-type="send"
+      show-confirm-bar="{{false}}"
+      hold-keyboard
+      auto-height
+      bind:input="onInput"
+      bind:focus="onFocus"
+      bind:blur="onBlur"
+      bind:confirm="onConfirm"
+    />
+
+    <!-- 字数统计 -->
+    <view wx:if="{{showCount && value.length > 0}}" class="char-count">
+      {{value.length}}/{{maxLength}}
+    </view>
+  </view>
+
+  <!-- 停止按钮（流式期间替换发送按钮） -->
+  <view
+    wx:if="{{disabled}}"
+    class="send-btn send-btn-stop"
+    bind:tap="onStop"
+  >
+    <text class="send-icon stop-icon">■</text>
+  </view>
+  <!-- 发送按钮 -->
+  <view
+    wx:else
+    class="send-btn {{canSend ? 'send-btn-active' : 'send-btn-disabled'}}"
+    bind:tap="onSend"
+  >
+    <text class="send-icon">↑</text>
+  </view>
+</view>
+
+<!-- 安全区域占位 -->
+<view class="safe-area-bottom"></view>

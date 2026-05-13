@@ -1,0 +1,139 @@
+# 结构化意图：与前端快捷句式对齐的固定正则（Python regex，可含命名捕获组）。
+# 命中后直接生成 RecognizedIntent，不再走范例检索与意图小模型。
+# primary 须与 services.domain.intent.types 中 PRIMARY_* 一致。
+# FIRST-MATCH 顺序：具体规则在前，通用规则在后。
+
+patterns:
+  # ── key_schedule ─────────────────────────────────────
+  - name: schedule_current_stage
+    pattern: "(当前|现在).{0,4}(处于|是|在).{0,4}(哪个|什么).{0,4}阶段"
+    primary: key_schedule
+    slots: {}
+    slot_from_groups: {}
+    must_not: []
+
+  - name: schedule_when
+    pattern: "(什么时候|何时|啥时候|哪天).{0,12}(报名|考试|出政策|公布|发布|开始|结束|截止)"
+    primary: key_schedule
+    slots: {}
+    slot_from_groups: {}
+    must_not: ["查询方式", "怎么查", "如何查", "复核", "流程", "步骤"]
+
+  - name: schedule_keyword
+    pattern: "(关键)?日程|时间安排|阶段安排|时间表"
+    primary: key_schedule
+    slots: {}
+    slot_from_groups: {}
+    must_not: ["不知道", "还没", "未定"]
+
+  # ── enrollment_schools ───────────────────────────────
+  - name: schools_which
+    pattern: "(哪些|什么|有什么|有哪些).{0,8}(学校|院校|大学|高校).{0,8}(招|招生|可以报|接收|收)"
+    primary: enrollment_schools
+    slots: {}
+    slot_from_groups: {}
+    must_not: []
+
+  - name: schools_recruit
+    pattern: "(招生|可以报|接收).{0,2}的?(学校|院校|大学|高校)"
+    primary: enrollment_schools
+    slots: {}
+    slot_from_groups: {}
+    must_not: []
+
+  - name: schools_hunan
+    pattern: "(湖南|湖南省|统招|专升本).{0,8}(招生|可以报|接收).{0,2}的?(学校|院校|大学)"
+    primary: enrollment_schools
+    slots: {}
+    slot_from_groups: {}
+    must_not: []
+
+  # ── exam_subjects ────────────────────────────────────
+  - name: exam_subjects_which
+    pattern: "要考(哪几|哪些|什么|几门)科"
+    primary: exam_subjects
+    slots: {}
+    slot_from_groups: {}
+    must_not: ["还没", "不知道", "没定", "未定"]
+
+  - name: exam_subjects_detail
+    pattern: "(专业课|公共课|统考|联考).{0,8}(考)?(什么|哪些|几门|内容)"
+    primary: exam_subjects
+    slots: {}
+    slot_from_groups: {}
+    must_not: ["还没", "不知道", "没定", "未定"]
+
+  - name: exam_subjects_keyword
+    pattern: "(?<![不无没未还]).{0,15}考试科目.{0,15}(是什么|有哪些|包括|怎么|如何|什么|考)"
+    primary: exam_subjects
+    slots: {}
+    slot_from_groups: {}
+    must_not: ["还没", "不知道", "没定", "未定"]
+
+  # ── zydk ─────────────────────────────────────────────
+  - name: zydk_major_and_apply
+    pattern: "(?P<zkzy_hint>.{1,80})可以报考哪些(本科)?专业"
+    primary: zydk
+    slots: {}
+    slot_from_groups:
+      zkzy_hint: zkzy_hint
+    must_not: []
+
+  - name: zydk_corresponding
+    pattern: "(?P<zkzy_hint>.{1,40}).{0,4}(对应|对口).{0,4}(本科)?专业"
+    primary: zydk
+    slots: {}
+    slot_from_groups:
+      zkzy_hint: zkzy_hint
+    must_not: []
+
+  - name: zydk_promote
+    pattern: "(学|读)(?P<zkzy_hint>.{1,40}).{0,8}能升(什么|哪些)本"
+    primary: zydk
+    slots: {}
+    slot_from_groups:
+      zkzy_hint: zkzy_hint
+    must_not: []
+
+  - name: zydk_specialty
+    pattern: "(?P<zkzy_hint>.{1,40}).{0,4}专科.{0,4}(可以)?(升|报).{0,4}(本科|哪些专业)"
+    primary: zydk
+    slots: {}
+    slot_from_groups:
+      zkzy_hint: zkzy_hint
+    must_not: []
+
+  # ── competition_exemption ────────────────────────────
+  # 具体规则在前：先尝试提取明确的赛项名或专业名
+  - name: competition_award
+    pattern: "(?P<competition_hint>.{1,30}).{0,4}(国赛|省赛|世校赛|一等奖|二等奖|三等奖|金奖|银奖|铜奖|获奖)"
+    primary: competition_exemption
+    slots: {}
+    slot_from_groups:
+      competition_hint: competition_hint
+    must_not: []
+
+  - name: competition_item_corresponding
+    pattern: "(?P<competition_hint>.{1,30}).{0,4}(赛项|赛道|比赛|竞赛).{0,4}(对应|面向|能报|可报)"
+    primary: competition_exemption
+    slots: {}
+    slot_from_groups:
+      competition_hint: competition_hint
+    must_not: []
+
+  - name: competition_major_can
+    pattern: "(?P<major_hint>.{1,20}).{0,4}(专业|类).{0,6}(能|可以).{0,4}(免试|竞赛|比赛)"
+    primary: competition_exemption
+    slots:
+      search_by_major: "true"
+    slot_from_groups:
+      major_hint: major_hint
+    must_not: []
+
+  # 通用规则在后：无具体槽位提取
+  - name: competition_skill_generic
+    pattern: "(免试|竞赛|比赛|技能大赛|技能竞赛|世校赛).{0,8}(有哪些|是什么|对应|面向|哪些|什么).{0,8}(专业|专科)"
+    primary: competition_exemption
+    slots: {}
+    slot_from_groups: {}
+    must_not: []
