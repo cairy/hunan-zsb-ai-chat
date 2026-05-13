@@ -29,4 +29,5 @@ jobs:
 
       - name: Pytest
         working-directory: backend
-        run: pytest tests/ --ignore=tests/integration -q
+        # tests/eval 依赖本地 BGE 模型与已构建的 Chroma 向量库，CI 离线环境无法满足，跳过
+        run: pytest tests/ --ignore=tests/integration --ignore=tests/eval -q
