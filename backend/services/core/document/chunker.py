@@ -433,10 +433,32 @@ class SectionAwareChunker:
             return []
         metadata = metadata or {}
         sections = self._split_by_sections(text)
+
+        # 层级继承：子章节正文前加上父标题；空父章节不生成 chunk
+        enriched: List[tuple[str, str]] = []
+        parent_title = ""
+        for title, body in sections:
+            level = 2 if title.startswith("## ") else 3 if title.startswith("###") else 1
+            if level == 2:
+                parent_title = title
+
+            # 父章节正文为空 → 折叠，不单独成 chunk
+            if level == 2 and not body.strip():
+                continue
+
+            # 子章节继承父标题前缀，增强语义上下文
+            if level == 3 and parent_title:
+                sec_text = f"{parent_title}\n{title}\n{body}" if body.strip() else f"{parent_title}\n{title}"
+            else:
+                sec_text = f"{title}\n{body}" if title else body
+
+            sec_text = sec_text.strip()
+            if sec_text:
+                enriched.append((title, sec_text))
+
         all_chunks: List[TextChunk] = []
         global_idx = 0
-        for sec_idx, (title, body) in enumerate(sections):
-            sec_text = f"{title}\n{body}" if title else body
+        for sec_idx, (title, sec_text) in enumerate(enriched):
             sec_len = len(sec_text)
             if sec_len <= self.chunk_size:
                 all_chunks.append(self._create_chunk(sec_text, global_idx, 0, metadata, section_title=title or "", section_index=sec_idx, chunk_type="section"))
@@ -447,8 +469,7 @@ class SectionAwareChunker:
                 global_idx += 1
             else:
                 # >1600：用基础 chunker 切，但每块带标题前缀
-                prefixed_body = f"{title}\n{body}" if title else body
-                sub_chunks = self._base.chunk(prefixed_body, metadata=metadata, is_markdown=is_markdown)
+                sub_chunks = self._base.chunk(sec_text, metadata=metadata, is_markdown=is_markdown)
                 # 合并末尾小碎片（<=100 字）到前一块
                 merged = self._merge_tail_fragments(sub_chunks)
                 for i, sc in enumerate(merged):

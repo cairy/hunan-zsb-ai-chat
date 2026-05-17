@@ -4,25 +4,22 @@
 
 ## 1. 概述
 
-RAG（检索增强生成）在本项目中的流程：
+RAG（检索增强生成）在本项目中的流程（Phase C 已简化）：
 
 ```
 用户 query
    │
    ▼
-查询改写（可选）
+向量化 (Embedding)
    │
    ▼
-混合检索（稠密向量 + BM25）→ RRF 合并
+向量库搜索 (Dense, COSINE)
    │
    ▼
-重排（可选 Cross-Encoder）
+结果过滤 (空内容过滤)
    │
    ▼
-结果过滤 + chunk 级后处理
-   │
-   ▼
-上下文组装（build_rag_snapshot）
+上下文组装 (build_rag_snapshot)
    │
    ▼
 拼入 LLM prompt → 生成回复
@@ -34,32 +31,24 @@ RAG（检索增强生成）在本项目中的流程：
 
 文件：[`services/core/rag/search_pipeline.py`](../../services/core/rag/search_pipeline.py)
 
-`SearchPipeline` 是检索的主入口，按配置编排各子阶段：
+`SearchPipeline` 是检索的主入口，当前已简化为纯向量检索以降低延迟：
 
-1. **查询改写**（`rewrite`）：对口语化 query 做 LLM 改写，提升检索命中率
-2. **核心检索**：根据配置走稠密向量、BM25 稀疏、或混合检索
-3. **阈值过滤**：按分数 cutoff 剔除低质结果
-4. **重排**（`reranker`）：Cross-Encoder 精排
-5. **结果过滤**（`result_filter`）：chunk 级合并、去重、预算控制
+1. **向量化**：调用配置的 `EmbeddingProvider`
+2. **核心检索**：执行 `vector_store.search`，请求 `top_k * 2` 条候选以抵消后续过滤
+3. **内容过滤**：剔除长度小于 10 字符的空内容 chunk（标题行除外）
+4. **结果截断**：取前 `top_k` 条作为最终结果
 
-`DEBUG=true` 时，`retrieval.pipeline` logger 输出单行 JSON，含各阶段耗时（`wall_ms`、`rewrite_ms`、`core_search_ms` 等）与条数。
+> **注意**：原有的查询改写、混合检索（BM25）、重排（Cross-Encoder）逻辑已暂时下线，代码保留在相关模块中供后续扩展。
+
+`DEBUG=true` 时，`retrieval.pipeline` logger 输出单行 JSON，含检索耗时与结果条数。
 
 ---
 
-## 3. 混合检索
+## 3. 混合检索 (已下线)
 
 文件：[`services/core/rag/hybrid_retrieval.py`](../../services/core/rag/hybrid_retrieval.py)
 
-`HybridRetrievalService` 同时执行：
-- **稠密向量检索**：经 `EmbeddingProvider` 嵌入后查向量库
-- **BM25 稀疏检索**：本地（Chroma 路径）或云端（Milvus/Zilliz 服务端能力）
-
-两者结果用 **RRF（Reciprocal Rank Fusion）** 合并：
-```
-score = Σ 1 / (k + rank_i)
-```
-
-`DEBUG=true` 时输出 `hybrid_embed_ms` / `hybrid_vector_ms` / `hybrid_bm25_ms` / `hybrid_rrf_ms` 子阶段耗时。
+原有 `HybridRetrievalService` 支持向量与 BM25 的 RRF 融合。当前版本已默认关闭，由 `search_pipeline` 直接调用向量库。
 
 ---
 
@@ -70,6 +59,7 @@ score = Σ 1 / (k + rank_i)
 `build_rag_snapshot` 对上层收口：
 - 接收检索结果列表
 - 按 `source_url` + `chunk_index` 去重
+- 按章节（section）分组合并，子章节自动继承父标题
 - 拼装 `context_text`（带引用标记 `[1]`, `[2]`...）
 - 输出 `sources`（含标题、URL、片段等元数据）
 - 判定 `has_sufficient_context`（上下文是否足够回答）
@@ -78,41 +68,27 @@ score = Σ 1 / (k + rank_i)
 
 ---
 
-## 5. 查询改写
+## 5. 查询改写 (已下线)
 
 文件：[`services/core/rag/rewrite.py`](../../services/core/rag/rewrite.py)
 
-在检索前对口语化/模糊的 query 做 LLM 改写，例如：
-- 输入："我想知道那个免试的事情"
-- 改写："湖南省专升本免试录取政策条件"
-
-改写失败时安全 fallback 为原文，不阻塞检索。
+原支持对口语化 query 做 LLM 改写。当前为降低延迟已跳过此阶段。
 
 ---
 
-## 6. 重排
+## 6. 重排 (已下线)
 
 文件：[`services/core/rag/reranker.py`](../../services/core/rag/reranker.py)
 
-`RerankerService` 使用 Cross-Encoder 对初筛结果做精排：
-- 输入：`query` + `List[Chunk]`
-- 输出：`List[RerankedResult]`（含重排分数）
-
-在 `async def` 内使用 `run_in_executor` 避免阻塞事件循环。
+原支持使用 Cross-Encoder 对初筛结果做精排。当前已跳过。
 
 ---
 
-## 7. 结果过滤
+## 7. 结果过滤 (已简化)
 
 文件：[`services/core/rag/result_filter.py`](../../services/core/rag/result_filter.py)
 
-`ResultFilterService` 负责 chunk 级后处理：
-- 按文档来源合并相邻 chunk
-- 去重（同 source_url + 重叠内容）
-- 预算控制（总 token 数限制）
-- 分数阈值二次过滤
-
-与 `core/postprocess/` 的字符串级清洗区分：这里是 chunk/文档级决策。
+原有 `ResultFilterService` 负责复杂的 chunk 级后处理。当前主要过滤逻辑已内联至 `search_pipeline`。
 
 ---
 
@@ -136,23 +112,13 @@ score = Σ 1 / (k + rank_i)
 - `retrieve(query)` → 返回原始检索结果列表
 - 不暴露底层 `RetrievalService` 句柄给业务层
 
-同包子模块（v1.18 起无下划线前缀）：
-- `excerpt.py`：资格/日程/考试科目摘录策略
-- `budget.py`：上下文预算控制
-- `reorder.py`：结果重排策略
-- `chunk_filter.py`：chunk 过滤与可用性判定
-- `text_strip.py`：文本清洗
-
 ---
 
-## 10. 信号与查询判定
+## 10. 信号与查询判定 (已下线)
 
 文件：[`services/core/rag/signals.py`](../../services/core/rag/signals.py)
 
-查询信号判定（与 `knowledge/service.py` 配合使用）：
-- 资格类/时间类 query 判定
-- 考试科目 query 判定
-- 这些信号影响检索策略（如是否启用混合检索、top_k 调整）
+原有查询信号判定用于动态调整检索策略。当前采用统一检索策略，该模块暂不使用。
 
 ---
 
@@ -162,26 +128,14 @@ score = Σ 1 / (k + rank_i)
 
 | 文件 | 职责 |
 |------|------|
-| `search_pipeline.py` | 检索流水线编排：改写→检索→阈值→重排→过滤 |
-| `hybrid_retrieval.py` | 稠密向量 + BM25 + RRF 混合检索 |
+| `search_pipeline.py` | 检索流水线编排：向量化→检索→过滤 |
+| `indexing.py` | 文档索引流水线，支持 `SectionAwareChunker` |
 | `retrieval.py` | `RetrievalService`：核心检索；`get_vector_store_stats` / `reset_vector_store`：统计与重置 |
 | `context_builder.py` | `build_rag_snapshot`：上下文组装与 sources 生成 |
-| `rewrite.py` | 查询改写 |
-| `reranker.py` | Cross-Encoder 精排 |
-| `result_filter.py` | chunk 级结果过滤与合并 |
 | `circuit_breaker.py` | 检索链路熔断器 |
-| `signals.py` | 查询类型信号判定 |
-| `indexing.py` | 文档索引流水线 |
-| `exam_chunks.py` | 考试科目 chunk 处理 |
-
-`services/knowledge/` 目录：
-
-| 文件 | 职责 |
-|------|------|
-| `service.py` | `KnowledgeService` 门面 |
-| `excerpt.py` | 摘录策略 |
-| `budget.py` | 上下文预算 |
-| `reorder.py` | 重排策略 |
-| `chunk_filter.py` | chunk 过滤 |
-| `text_strip.py` | 文本清洗 |
-| `documents_admin.py` | 文档管理 |
+| `hybrid_retrieval.py` | (已下线) 混合检索 |
+| `rewrite.py` | (已下线) 查询改写 |
+| `reranker.py` | (已下线) Cross-Encoder 精排 |
+| `result_filter.py` | (已简化) 结果过滤 |
+| `signals.py` | (已下线) 查询信号判定 |
+| `exam_chunks.py` | (已下线) 考试科目 chunk 处理 |

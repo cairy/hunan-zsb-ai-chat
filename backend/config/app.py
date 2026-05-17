@@ -11,7 +11,7 @@ STRUCTURED_QUERY_PROFILES_PATH = (
 ).strip()
 
 CHAT_HISTORY_LIMIT = int(os.environ.get('CHAT_HISTORY_LIMIT', '6'))
-RAG_TOP_K = int(os.environ.get('RAG_TOP_K', '5'))
+RAG_TOP_K = int(os.environ.get('RAG_TOP_K', '8'))
 RAG_CONTEXT_MAX_LENGTH = int(os.environ.get('RAG_CONTEXT_MAX_LENGTH', '2200'))
 
 CACHE_TTL_SECONDS = int(os.environ.get('CACHE_TTL_SECONDS', '300'))

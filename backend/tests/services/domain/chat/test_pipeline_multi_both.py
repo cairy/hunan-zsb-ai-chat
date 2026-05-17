@@ -16,6 +16,15 @@ from services.core.types import (
 from services.domain.chat.turn.intent_router import _handle_hybrid
 
 
+def _setup_mock_retrieval_service(search_fn):
+    """注入 mock RetrievalService 单例，供 _handle_hybrid 内部 get_retrieval_service() 使用。"""
+    from services.core.rag.retrieval import set_retrieval_service
+
+    mock_svc = MagicMock()
+    mock_svc.search = search_fn
+    set_retrieval_service(mock_svc)
+
+
 @pytest.mark.asyncio
 async def test_handle_hybrid_direct_llm_merge(monkeypatch: pytest.MonkeyPatch):
     calls: dict[str, int] = {"structured": 0, "retrieval": 0, "llm": 0}
@@ -50,10 +59,7 @@ async def test_handle_hybrid_direct_llm_merge(monkeypatch: pytest.MonkeyPatch):
         "services.domain.structured.dispatcher.dispatch",
         fake_dispatch,
     )
-    monkeypatch.setattr(
-        "services.core.rag.retrieval.RetrievalService.search",
-        fake_retrieval_search,
-    )
+    _setup_mock_retrieval_service(fake_retrieval_search)
 
     llm_service = MagicMock()
     llm_service.chat_completion = fake_chat_completion
@@ -103,10 +109,7 @@ async def test_handle_hybrid_fallback_when_llm_fails(monkeypatch: pytest.MonkeyP
         "services.domain.structured.dispatcher.dispatch",
         fake_dispatch,
     )
-    monkeypatch.setattr(
-        "services.core.rag.retrieval.RetrievalService.search",
-        fake_retrieval_search,
-    )
+    _setup_mock_retrieval_service(fake_retrieval_search)
 
     llm_service = MagicMock()
     llm_service.chat_completion = failing_chat_completion

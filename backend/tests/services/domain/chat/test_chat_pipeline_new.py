@@ -5,19 +5,14 @@ from __future__ import annotations
 from config.typed_settings import reset_settings_cache
 from services.domain.chat.types import TurnOutcome
 from services.domain.chat.turn.session_setup import _compress_history
-from services.domain.intent.pipeline import (
-    reset_intent_routing_caches_for_tests,
-)
 
 
 def setup_module():
     reset_settings_cache()
-    reset_intent_routing_caches_for_tests()
 
 
 def teardown_module():
     reset_settings_cache()
-    reset_intent_routing_caches_for_tests()
 
 
 def test_compress_history_empty():

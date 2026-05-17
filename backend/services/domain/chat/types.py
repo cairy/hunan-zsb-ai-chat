@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Protocol, runtime_checkable
 
 from services.core.types import IntentType
-from services.domain.intent.types import IntentUnderstandingBackend
 from services.knowledge.service import KnowledgeService
 
 
@@ -31,7 +30,6 @@ class ChatRuntimeDeps:
     use_rag: bool
     use_mock_fallback: bool
     response_cache: OrderedDict[str, Any]
-    intent_backend: IntentUnderstandingBackend | None = None
 
 
 @dataclass

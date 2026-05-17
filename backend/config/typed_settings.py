@@ -290,7 +290,7 @@ class TypedSettings(BaseSettings):
         le=1.0,
         validation_alias="HYBRID_BM25_WEIGHT",
     )
-    hybrid_enabled: bool = Field(default=True, validation_alias="HYBRID_ENABLED")
+    hybrid_enabled: bool = Field(default=False, validation_alias="HYBRID_ENABLED")
     rrf_k: int = Field(default=60, gt=0, validation_alias="RRF_K")
     hybrid_fusion_pool_min: int = Field(
         default=48,
@@ -302,7 +302,7 @@ class TypedSettings(BaseSettings):
         ge=1,
         validation_alias="HYBRID_FUSION_POOL_CAP",
     )
-    rerank_enabled: bool = Field(default=True, validation_alias="RERANK_ENABLED")
+    rerank_enabled: bool = Field(default=False, validation_alias="RERANK_ENABLED")
     rerank_model: str = Field(
         default="BAAI/bge-reranker-base",
         validation_alias="RERANK_MODEL",
@@ -316,7 +316,7 @@ class TypedSettings(BaseSettings):
         validation_alias="DIVERSITY_LAMBDA",
     )
     query_rewrite_enabled: bool = Field(
-        default=True,
+        default=False,
         validation_alias="QUERY_REWRITE_ENABLED",
     )
 

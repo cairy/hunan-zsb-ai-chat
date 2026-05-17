@@ -9,6 +9,7 @@ import time
 import asyncio
 from typing import Any, Dict, List, Optional
 
+import openai
 from openai import AsyncOpenAI
 
 from config.typed_settings import get_settings
@@ -137,7 +138,12 @@ class LLMService:
             return parsed
 
         except Exception as e:
-            logger.exception("LLM 调用失败 model=%s", model)
+            # 如果是 BadRequestError 且包含 response_format 错误，可能是模型不支持 json_object，
+            # 这种情况由调用方决定是否重试，此处不打印堆栈以减少日志干扰。
+            if isinstance(e, openai.BadRequestError) and "response_format" in str(e):
+                logger.warning("LLM 调用失败 (模型可能不支持 response_format): %s", e)
+            else:
+                logger.exception("LLM 调用失败 model=%s", model)
             raise RuntimeError("调用模型失败") from e
 
     async def chat_completion_stream(

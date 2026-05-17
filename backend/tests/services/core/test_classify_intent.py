@@ -9,20 +9,13 @@ from services.domain.intent.slot_detection import (
     register_required_slots,
     reset_slot_registries_for_tests,
 )
-from services.domain.intent.pipeline import (
-    reset_intent_routing_caches_for_tests,
-)
-
-
 def setup_module():
     reset_settings_cache()
-    reset_intent_routing_caches_for_tests()
     reset_slot_registries_for_tests()
 
 
 def teardown_module():
     reset_settings_cache()
-    reset_intent_routing_caches_for_tests()
     reset_slot_registries_for_tests()
 
 

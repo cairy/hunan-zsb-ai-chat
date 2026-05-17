@@ -72,8 +72,7 @@
 | AI模型 | 腾讯混元大模型 API (OpenAI-compatible) | 通过TokenHub调用混元API，支持多种模型 |
 | **Provider层** | **抽象接口 + 工厂模式** | **Phase 3新增：支持本地/云端双模式部署** |
 | **向量数据库** | **Chroma（local）/ Milvus·Zilliz（cloud）** | **`VECTOR_*` + `pymilvus`（云函数见 `requirements-scf.txt`）** |
-| **混合检索 BM25** | **Chroma：进程内 `bm25_index`；Milvus：服务端 `FunctionType.BM25`（`bm25_sparse`）** | **统一经 `HybridRetrievalService`（RRF）；见下文「向量库与混合检索」** |
-| **Embedding** | **BGE-large-zh (local) / openai·ollama（占位未实现）** | **不再内置腾讯混元嵌入 Provider** |
+| **Embedding** | **BGE-large-zh (local) / DashScope text-embedding-v4（百炼）** | **DashScope 为 SCF 生产默认** |
 | **文档存储** | **本地文件系统（`STORAGE_PROVIDER=local`）** | **COS 已移除；后续可扩展 S3/MinIO** |
 | 数据存储 | SQLModel | 会话/消息/文档/知识块经 SQLModel ORM 持久化到关系库（`DATABASE_URL`）；纯数据结构（`Document`、`KnowledgeChunk`）在 `services/core/document/types.py` 与 `services/infra/vector/types.py` |
 | 缓存 | 腾讯云 Redis | 会话缓存、热点问题缓存（Phase 4启用） |
@@ -127,8 +126,8 @@ backend/
 │   │   └── zsb/                         # ingest、query_profiles.py（结构化查表 YAML）、messaging/
 │   ├── core/                            # 纯算法与模型侧：RAG / LLM / 嵌入 / 文档解析 / 答案后处理
 │   │   ├── document/                    # 解析、清洗、切块、markdown_preprocess
-│   │   ├── postprocess/                 # 答案清洗与 prompt 预算（字符串级，与 core/rag/result_filter 区分）
-│   │   ├── rag/                         # retrieval、search_pipeline、hybrid、indexing、rewrite、reranker、signals、circuit_breaker、context_builder、result_filter、exam_chunks
+│   │   ├── postprocess/                 # 答案清洗与 prompt 预算（字符串级）
+│   │   ├── rag/                         # retrieval、search_pipeline、indexing、signals、circuit_breaker、context_builder
 │   │   ├── llm/、embedding/             # LLM 与嵌入 Provider
 │   │   └── …                            # 其余以仓库为准
 │   ├── infra/                           # DB、鉴权、工厂、HTTP 会话 API、向量与文档存储
@@ -386,8 +385,7 @@ data: {"usage": {"prompt_tokens": 512, "completion_tokens": 128}, "latency_ms": 
 | 维度 | 本地模式 | 云端向量模式 |
 |------|----------|--------------|
 | Vector DB | Chroma | Milvus / Zilliz |
-| 混合检索 BM25 | 进程内 `bm25_index` | 服务端 `FunctionType.BM25`（仅新 collection） |
-| Embedding | BGE 本地 | DashScope 等远程 |
+| Embedding | BGE 本地 | DashScope text-embedding-v4 |
 | 配置切换 | `VECTOR_PROVIDER=local` | `VECTOR_PROVIDER=cloud` |
 
 #### 4.3.4 提示词工程
@@ -402,40 +400,30 @@ data: {"usage": {"prompt_tokens": 512, "completion_tokens": 128}, "latency_ms": 
 #### 4.3.5 RAG 检索链路
 
 ```
-用户查询 → QueryRewriter（可选，含附件/规则/流程保护）
+用户查询 → Embedding → 向量库搜索（Dense，COSINE）
               ↓
-     HybridRetrievalService.search
-         ├→ 向量检索（Dense，COSINE）
-         ├→ BM25 检索（Milvus sparse，若支持）
-         └→ RRF 融合（vector_weight=0.85 / bm25_weight=0.15）
-              ↓
-     apply_adaptive_threshold（relative 0.35 + floor 0.10 + min_results=3）
-              ↓
-     rerank_results（Cross-Encoder → SimpleReranker fallback）
-              ↓
-     result_filter_service.apply（跨 chunk 去重/裁剪）
+     过滤空内容 chunk（<10 字符）
               ↓
      KnowledgeService.build_context（同 section 分组合并 → 预算分配 → 摘录）
 ```
 
-**注意**：`QueryRewriter` 对含「附件」「规则」「流程」的查询保留原语义，避免「湖南省统招专升本」前缀稀释特定文档引用。阈值与调优说明见 `backend/.env.example`。
+**当前策略**（Phase C 压平后）：纯向量检索，无 hybrid/BM25、无重排、无查询重写。Markdown 政策文档经 `SectionAwareChunker` 按 `##`/`###` 切分，子章节自动继承父标题前缀，空父章节折叠不生成碎片。检索请求 `top_k × 2` 以抵消空 chunk 占位，最终取前 `RAG_TOP_K` 条送入上下文。阈值与调优说明见 `backend/.env.example`。
+
+**意图识别容错**：在 L3 LLM 意图识别阶段，若模型不支持 `json_object` 格式，系统会自动回退到普通文本模式重试，确保识别链路的稳健性。详细逻辑见 `backend/docs/intent-system.md`。
 
 #### 4.3.6 检索质量评估
 
-使用 `backend/tests/eval/golden_set.py` 中的 Golden Set 做回归测试，覆盖单主题、复合问题、附件指针、跨章节等 12 条查询：
+使用 `backend/tests/eval/golden_set.py` 中的 Golden Set 做回归测试，覆盖单主题、复合问题、附件指针、跨章节等 13 条查询：
 
 ```bash
-cd backend && PYTHONPATH=. python scripts/eval_retrieval.py
+cd backend && pytest tests/eval/test_retrieval_regression.py -v
 ```
 
-当前基线（Zilliz Cloud + DashScope text-embedding-v4）：
-- **recall@5 = 0.92**（11/12 命中）
-- section_hit_rate = 0.63
-- attachment_recalled = 0.60
+当前基线（本地 Chroma + DashScope text-embedding-v4）：
+- **recall@5 = 1.00**（13/13 命中）
 
 诊断脚本：
 - `scripts/eval_retrieval.py` — 完整 Golden Set 评估
-- `scripts/debug_search_pipeline.py` — 单查询各阶段追踪（向量/hybrid/阈值）
 - `scripts/test_embedding_similarity.py` — 查询与期望 chunk 的余弦相似度诊断
 
 ---
@@ -600,7 +588,6 @@ STORAGE_PROVIDER=local
 
 - **Chroma**（`chroma_store`）：`get_or_create_collection(..., metadata={"hnsw:space": "cosine"})`。
 - **Milvus**（`MilvusVectorStore`）：`embedding` 上优先 `AUTOINDEX` + `metric_type: COSINE`，失败则回退 `HNSW` + `COSINE`（`M: 16`, `efConstruction: 200`）；检索侧 `ef` 等见 [`services/infra/vector/milvus.py`](backend/services/infra/vector/milvus.py) 中 `search`。
-- **BM25 稀疏**（仅 Milvus **新**建 collection）：`bm25_sparse` 上 `SPARSE_INVERTED_INDEX` 或 `AUTOINDEX`，`metric_type: BM25`（见 `milvus_store`）。
 
 **说明**：当前实现**未**对 collection 做按 `year` 的**物理分区**；年份/地区等通过标量字段 + 过滤表达式完成，与旧版文档中 `partition_key` 示例不同。
 

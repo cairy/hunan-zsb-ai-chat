@@ -4,10 +4,10 @@
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
-| `LLM_MAX_TOKENS` | `384` | 限制生成长度，降低长回答耗时 |
+| `LLM_MAX_TOKENS` | `1024` | 限制生成长度，降低长回答耗时 |
 | `CHAT_HISTORY_LIMIT` | `6` | 仅保留最近对话轮次，控制 prompt token |
-| `RAG_TOP_K` | `3` | 限制检索文档数量，减少上下文拼接 |
-| `RAG_CONTEXT_MAX_LENGTH` | `1000` | 限制 RAG 上下文长度 |
+| `RAG_TOP_K` | `8` | 限制检索文档数量，减少上下文拼接 |
+| `RAG_CONTEXT_MAX_LENGTH` | `2200` | 限制 RAG 上下文长度 |
 | `LLM_TIMEOUT_SECONDS` | `60` | 单次LLM请求超时 |
 | `LLM_RETRY_COUNT` | `1` | 短暂失败自动重试次数 |
 | `CACHE_TTL_SECONDS` | `300` | 高频首轮问题缓存有效期 |

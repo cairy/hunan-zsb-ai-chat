@@ -23,7 +23,6 @@ from services.domain.chat.turn.ai_completion import get_ai_response, merge_token
 from services.domain.chat.turn.limits import resolve_chat_limits
 from services.core.types import IntentContext, IntentResult, IntentType, RecognizedIntent
 from services.domain.intent import resolve_intent
-from services.domain.intent.types import IntentUnderstandingBackend
 from services.domain.chat.turn.session_setup import _compress_history
 from services.core.postprocess.answer_postprocess import sanitize_answer_text
 
@@ -33,7 +32,6 @@ async def run_resolve(
     db_session: Session,
     session_row: SessionModel,
     user_text: str,
-    intent_backend: Optional[IntentUnderstandingBackend] = None,
     llm_service: Any = None,
 ) -> TurnOutcome:
     """
@@ -61,7 +59,7 @@ async def run_resolve(
     intent: IntentResult = await resolve_intent(
         user_text=user_text,
         context=context,
-        intent_backend=intent_backend,
+        llm_service=llm_service,
     )
 
     # 分支处理
@@ -191,31 +189,40 @@ async def _handle_hybrid(
     llm_service: Any = None,
 ) -> TurnOutcome:
     """处理 HYBRID：结构化查询 + RAG 检索，直接由 LLM 整合为单一答案（不再走独立的 merge_output LLM）。"""
+    import asyncio
+
     from services.domain.structured.dispatcher import dispatch
     from services.domain.intent.slot_detection import detect_missing_slots
-    from services.core.rag.retrieval import RetrievalService
+    from services.core.rag.retrieval import get_retrieval_service
     from config.app import RAG_TOP_K
     from config.typed_settings import get_settings
     from services.domain.chat.turn.formatter import format_structured_results
 
-    # 1) 结构化查询
-    dispatch_results = []
-    for ri in intent.recognized or []:
+    # 1) 准备结构化查询参数（同步，快）
+    recognized_list = list(intent.recognized or [])
+    for ri in recognized_list:
         detect_missing_slots(ri)
         if ri.primary == "key_schedule" and not (ri.slots or {}).get("stage_hint"):
             hint = _infer_stage_hint_from_query(intent.rag_query or user_text)
             if hint:
                 ri.slots = dict(ri.slots or {})
                 ri.slots["stage_hint"] = hint
+
+    # 2) 并行：RAG 检索（异步，不依赖 db） + 结构化查询（同步，依赖 db_session）
+    query = intent.rag_query or user_text
+    retrieval = get_retrieval_service()
+    rag_task = asyncio.create_task(
+        retrieval.search(query=query, top_k=RAG_TOP_K or 3, return_context=False)
+    )
+
+    dispatch_results = []
+    for ri in recognized_list:
         result = dispatch([ri], db_session)
         dispatch_results.append(result)
 
-    # 2) RAG 检索（仅检索，不调用 LLM 生成）
-    query = intent.rag_query or user_text
     hits = []
     try:
-        retrieval = RetrievalService()
-        out = await retrieval.search(query=query, top_k=RAG_TOP_K or 3, return_context=False)
+        out = await rag_task
         hits = out[0] if isinstance(out, tuple) else out
     except Exception:
         pass

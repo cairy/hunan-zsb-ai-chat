@@ -26,7 +26,6 @@ def _mock_deps() -> ChatRuntimeDeps:
         use_rag=False,
         use_mock_fallback=True,
         response_cache=OrderedDict(),
-        intent_backend=None,
     )
 
 

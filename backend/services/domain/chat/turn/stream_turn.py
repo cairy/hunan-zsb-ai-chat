@@ -1,4 +1,4 @@
-"""SSE 单轮流程：会话初始化 → 意图路由 → 流式生成 → 落库。
+"""SSE 单轮流程：共享 prelude + resolve → 流式生成 → 落库。
 
 db 会话在 resolve 阶段后关闭；LLM 生成期间不持有连接；
 落库（persist）在生成完毕后用第二次短事务完成。
@@ -14,23 +14,23 @@ from collections.abc import AsyncGenerator
 import services.infra.database as _db
 from config.typed_settings import get_settings
 from repositories.message_repo import MessageRepository
-from repositories.session_repo import SessionRepository
+from services.domain.chat.turn.ai_completion import generate_mock_answer, merge_token_usage
+from services.domain.chat.turn.limits import resolve_chat_limits
+from services.domain.chat.turn.rag_prompt_builder import build_rag_payload
 from services.domain.chat.turn.trace_helpers import (
     bind_chat_trace,
     log_chat_phase,
     save_assistant_message,
 )
-from services.domain.chat.turn.ai_completion import generate_mock_answer, merge_token_usage
-from services.domain.chat.turn.intent_router import run_resolve
-from services.domain.chat.turn.limits import resolve_chat_limits
-from services.domain.chat.turn.rag_prompt_builder import build_rag_payload
-from services.domain.chat.turn.session_setup import run_user_turn_prelude
+from services.domain.chat.turn.turn_core import (
+    build_idempotent_turn_result,
+    run_prelude_and_resolve,
+)
 from services.domain.chat.types import ChatRuntimeDeps, TurnExecutionResult
 from services.core.postprocess.answer_postprocess import (
     StreamingAnswerSanitizer,
     sanitize_answer_text,
 )
-from services.errors import SessionExpiredError
 
 logger = logging.getLogger("chat.stream")
 
@@ -61,85 +61,45 @@ async def run_stream_turn(
     turn_result: TurnExecutionResult | None = None
     pending_stream_error: tuple[str, str] | None = None
 
-    # 短事务：会话初始化 + 意图路由；连接在 resolve 结束后释放。
+    # 短事务：共享 prelude + resolve；连接在 resolve 结束后释放。
     with _db.get_db_session() as db_session:
-        session_repo = SessionRepository(db_session)
-        message_repo = MessageRepository(db_session)
-
-        t_run0 = time.time()
-        prelude = run_user_turn_prelude(
-            session_id_in=session_id,
-            user_id=user_id,
+        core = await run_prelude_and_resolve(
+            deps=deps,
+            session_id=session_id,
             message=message,
+            user_id=user_id,
             client_request_id=client_request_id,
-            session_repo=session_repo,
-            message_repo=message_repo,
             db_session=db_session,
         )
-        resolved_session_id = prelude.session_id
-        prelude_ms = int((time.time() - t_run0) * 1000)
+        resolved_session_id = core.resolved_session_id
+        session_replaced = core.session_replaced
 
         with bind_chat_trace(
             session_id=resolved_session_id,
             client_request_id=client_request_id,
         ):
-            log_chat_phase(
-                "prelude",
-                prelude_ms,
-                detail="会话准备",
-                session_replaced=prelude.session_replaced,
-            )
-
-            if prelude.stream_error:
+            if core.stream_error:
                 log_chat_phase(
                     "abort",
                     0,
                     detail="流式错误",
                     reason="stream_error",
-                    code=prelude.stream_error[0],
+                    code=core.stream_error[0],
                 )
-                pending_stream_error = prelude.stream_error
-            elif prelude.idempotent_replay:
-                cached = prelude.idempotent_replay
+                pending_stream_error = core.stream_error
+            elif core.idempotent_replay:
                 log_chat_phase("short_circuit", 0, detail="幂等缓存命中", kind="idempotent_replay")
-                turn_result = TurnExecutionResult(
-                    session_id=resolved_session_id,
-                    session_replaced=prelude.session_replaced,
-                    handled=True,
-                    idempotent_replay=True,
-                    message_id=cached["message_id"],
-                    answer=sanitize_answer_text(cached["answer"]),
-                    sources=cached.get("sources") or [],
-                    usage={
-                        "prompt_tokens": cached["usage"].get("prompt_tokens", 0),
-                        "completion_tokens": cached["usage"].get("completion_tokens", 0),
-                        "total_tokens": cached["usage"].get("total_tokens", 0),
-                    },
-                    latency_ms=int(cached.get("latency_ms", 0) or 0),
+                turn_result = build_idempotent_turn_result(
+                    core.idempotent_replay,
+                    resolved_session_id,
+                    session_replaced,
                 )
-            elif prelude.chat_error:
+            elif core.chat_error:
                 log_chat_phase("abort", 0, detail="聊天错误", reason="chat_error")
-                raise prelude.chat_error
+                raise core.chat_error
             else:
-                session_row = session_repo.get_by_id(resolved_session_id)
-                if not session_row:
-                    log_chat_phase("abort", 0, detail="会话不存在", reason="session_missing")
-                    raise SessionExpiredError("会话不存在")
-
-                t_resolve0 = time.time()
-                turn = await run_resolve(
-                    db_session=db_session,
-                    session_row=session_row,
-                    user_text=message,
-                    intent_backend=getattr(deps, "intent_backend", None),
-                    llm_service=deps.llm_service,
-                )
-                log_chat_phase(
-                    "resolve",
-                    int((time.time() - t_resolve0) * 1000),
-                    detail="意图命中" if turn.handled else "意图未命中",
-                    handled=turn.handled,
-                )
+                turn = core.turn
+                assert turn is not None
 
                 log_chat_phase(
                     "turn_total",
@@ -150,7 +110,7 @@ async def run_stream_turn(
 
                 turn_result = TurnExecutionResult(
                     session_id=resolved_session_id,
-                    session_replaced=prelude.session_replaced,
+                    session_replaced=session_replaced,
                     handled=turn.handled,
                     idempotent_replay=False,
                     answer=sanitize_answer_text(turn.answer or ""),

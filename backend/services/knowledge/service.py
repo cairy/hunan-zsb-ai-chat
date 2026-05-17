@@ -15,6 +15,7 @@ from services.core.rag.signals import (
 from services.core.rag.retrieval import (
     RetrievalResult,
     RetrievalService,
+    get_retrieval_service,
     get_vector_store_stats,
     reset_vector_store,
 )
@@ -71,7 +72,7 @@ class KnowledgeService:
             retrieval_service: 检索服务（默认新建）
             indexing_pipeline: 索引流水线（默认新建）
         """
-        self._retrieval = retrieval_service or RetrievalService()
+        self._retrieval = retrieval_service or get_retrieval_service()
         self.indexing = indexing_pipeline or IndexingPipeline()
 
     async def retrieve(

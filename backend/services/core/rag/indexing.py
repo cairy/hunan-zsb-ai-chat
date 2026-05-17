@@ -65,34 +65,9 @@ class IndexingPipeline:
         self.cleaner = TextCleaner()
         self.chunker = TextChunker(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
-        # 获取 Provider（延迟加载）
-        self._document_store = document_store
-        self._vector_store = vector_store
-        self._embedding_provider = embedding_provider
-
-    @property
-    def document_store(self) -> DocumentStore:
-        """获取文档存储（延迟初始化）"""
-        if self._document_store is None:
-            from services.infra.factory import get_default_factory
-            self._document_store = get_default_factory().create_document_store()
-        return self._document_store
-
-    @property
-    def vector_store(self) -> VectorStore:
-        """获取向量存储（延迟初始化）"""
-        if self._vector_store is None:
-            from services.infra.factory import get_default_factory
-            self._vector_store = get_default_factory().create_vector_store()
-        return self._vector_store
-
-    @property
-    def embedding_provider(self) -> EmbeddingProvider:
-        """获取嵌入模型（延迟初始化）"""
-        if self._embedding_provider is None:
-            from services.infra.factory import get_default_factory
-            self._embedding_provider = get_default_factory().create_embedding_provider()
-        return self._embedding_provider
+        self.document_store = document_store
+        self.vector_store = vector_store
+        self.embedding_provider = embedding_provider
 
     def _report(
         self,

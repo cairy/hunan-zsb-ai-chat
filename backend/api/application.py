@@ -32,12 +32,11 @@ from services.infra.factory import (
 logger = logging.getLogger("main")
 
 
-def _build_chat_runtime_deps():
+def _build_chat_runtime_deps(*, retrieval_service, indexing_pipeline):
     """启动时构造聊天运行时依赖（由原路由层初始化逻辑迁入，行为不变）。"""
     from config.typed_settings import get_settings
     from services.core.llm.service import LLMService
     from services.domain.chat.types import ChatRuntimeDeps
-    from services.domain.intent.llm_backend import LlmJsonIntentBackend
     from services.knowledge.service import KnowledgeService
 
     logger.info("使用 SQLite 数据库持久化（会话与消息经 get_db_session）")
@@ -65,7 +64,10 @@ def _build_chat_runtime_deps():
     knowledge_service = None
     use_rag = False
     try:
-        knowledge_service = KnowledgeService()
+        knowledge_service = KnowledgeService(
+            retrieval_service=retrieval_service,
+            indexing_pipeline=indexing_pipeline,
+        )
         use_rag = True
         logger.info("知识服务初始化成功，RAG 已启用")
     except Exception as e:
@@ -74,17 +76,12 @@ def _build_chat_runtime_deps():
         knowledge_service = None
         use_rag = False
 
-    intent_backend = None
-    if llm_service and get_settings().intent_llm_enabled:
-        intent_backend = LlmJsonIntentBackend(llm_service)
-
     return ChatRuntimeDeps(
         llm_service=llm_service,
         knowledge_service=knowledge_service,
         use_rag=use_rag,
         use_mock_fallback=use_mock_fallback,
         response_cache=response_cache,
-        intent_backend=intent_backend,
     )
 
 
@@ -109,13 +106,44 @@ async def lifespan(app: FastAPI):
         logger.exception("数据库初始化失败: %s", e)
 
     factory = ProviderFactory()
-    try:
-        await factory.ensure_vector_store_ready()
-    except Exception as e:
-        logger.exception("向量库初始化失败: %s", e)
-
     set_default_factory(factory)
-    app.state.chat_runtime_deps = _build_chat_runtime_deps()
+
+    # 显式创建基础设施依赖，消除 RetrievalService / IndexingPipeline 的懒加载
+    try:
+        vector_store = factory.create_vector_store()
+        await vector_store.ensure_ready()
+        embedding_provider = factory.create_embedding_provider()
+        document_store = factory.create_document_store()
+        logger.info("基础设施依赖创建完成")
+    except Exception as e:
+        logger.exception("基础设施初始化失败: %s", e)
+        raise
+
+    from services.core.rag.retrieval import RetrievalService, set_retrieval_service
+    from services.core.rag.indexing import IndexingPipeline
+
+    retrieval_service = RetrievalService(
+        vector_store=vector_store,
+        embedding_provider=embedding_provider,
+    )
+    set_retrieval_service(retrieval_service)
+    logger.info("RetrievalService 初始化完成")
+
+    indexing_pipeline = IndexingPipeline(
+        document_store=document_store,
+        vector_store=vector_store,
+        embedding_provider=embedding_provider,
+    )
+
+    app.state.chat_runtime_deps = _build_chat_runtime_deps(
+        retrieval_service=retrieval_service,
+        indexing_pipeline=indexing_pipeline,
+    )
+
+    deps = app.state.chat_runtime_deps
+    app.state.document_management_service = DocumentManagementService(
+        knowledge_service=deps.knowledge_service,
+    )
 
     yield
 
@@ -151,7 +179,8 @@ def create_app() -> FastAPI:
         version="1.0.0",
         lifespan=lifespan,
     )
-    app.state.document_management_service = DocumentManagementService()
+    # document_management_service 在 lifespan 中初始化，
+    # 因为创建它需要 KnowledgeService，而 KnowledgeService 又依赖 RetrievalService 单例。
 
     app.add_middleware(
         CORSMiddleware,

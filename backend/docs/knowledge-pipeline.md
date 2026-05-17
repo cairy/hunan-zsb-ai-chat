@@ -10,41 +10,34 @@
 |------|----------|------|
 | 文档解析 | PyPDF2 / python-docx / BeautifulSoup | 支持PDF/Word/HTML |
 | 文本清洗 | 正则表达式 + NLP清洗 | 去除页眉页脚、修复OCR错误 |
-| 智能切分 | 递归字符切分 + 语义切分 | 保持段落完整性，chunk大小500-1000字 |
-| 向量化 | `LocalEmbedding`（BGE）等配置的 `EmbeddingProvider` | 维度与集合 schema 一致 |
-| 入库索引 | Chroma 或 Milvus | 稠密向量写入；**Milvus 新 schema** 另由 Function BM25 维护 `bm25_sparse`（**Chroma** 侧由 `bm25_index` 在进程内维护关键词臂） |
+| 智能切分 | `TextChunker` / `SectionAwareChunker` | Markdown 政策文档按 `##`/`###` 章节切分，子章节继承父标题前缀；非 Markdown 用语义感知递归切分（chunk_size=800, overlap=100） |
+| 向量化 | `EmbeddingProvider`（BGE 本地 / DashScope 远程） | 维度与集合 schema 一致（BGE 768，DashScope text-embedding-v4 1024） |
+| 入库索引 | Chroma 或 Milvus | 稠密向量写入，`metric_type: COSINE` |
 
 ## 2. 文档切分策略
 
+非 Markdown 文档走 `TextChunker`（语义感知递归切分，段落优先，chunk_size=800，overlap=100）。Markdown 政策文档走 `SectionAwareChunker`：
+
 ```python
-class DocumentChunker:
-    def __init__(self):
-        self.chunk_size = 800        # 目标块大小
-        self.chunk_overlap = 100     # 重叠区域，保持上下文
-        self.separators = ["\n\n", "\n", "。", "；"]  # 优先级分隔符
+class SectionAwareChunker:
+    """按 Markdown ##/### 切分，子章节继承父标题前缀，空父章节折叠。"""
 
-    def chunk(self, text: str) -> List[Chunk]:
-        """
-        语义感知的递归切分
-        1. 优先按段落切分
-        2. 段落过长则按句子切分
-        3. 确保每个chunk有完整语义
-        """
-        chunks = []
-        current_chunk = ""
-
-        for paragraph in text.split("\n\n"):
-            if len(current_chunk) + len(paragraph) < self.chunk_size:
-                current_chunk += paragraph + "\n\n"
+    def chunk(self, text: str) -> List[TextChunk]:
+        sections = self._split_by_sections(text)  # 按 ##/### 拆分
+        enriched = []
+        parent_title = ""
+        for title, body in sections:
+            level = 2 if title.startswith("## ") else 3 if title.startswith("###") else 1
+            if level == 2:
+                parent_title = title
+            if level == 2 and not body.strip():
+                continue  # 空父章节折叠
+            if level == 3 and parent_title:
+                sec_text = f"{parent_title}\n{title}\n{body}"
             else:
-                if current_chunk:
-                    chunks.append(current_chunk.strip())
-                current_chunk = paragraph + "\n\n"
-
-        if current_chunk:
-            chunks.append(current_chunk.strip())
-
-        return chunks
+                sec_text = f"{title}\n{body}" if title else body
+            enriched.append((title, sec_text.strip()))
+        # 后续按 chunk_size=1200 / hard_cap=1600 成块
 ```
 
 ## 3. 知识库更新流程

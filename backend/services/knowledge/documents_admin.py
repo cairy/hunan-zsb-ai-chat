@@ -25,7 +25,7 @@ class DocumentManagementService:
     """封装 Stage 2 文档管理相关业务逻辑"""
 
     def __init__(self, knowledge_service: Optional[KnowledgeService] = None):
-        self.knowledge_service = knowledge_service or KnowledgeService()
+        self.knowledge_service = knowledge_service
 
     @staticmethod
     def _clear_index_progress_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:

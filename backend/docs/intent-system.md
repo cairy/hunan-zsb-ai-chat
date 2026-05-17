@@ -213,7 +213,9 @@ examples:
 
 **RAG query 改写**：当 `primary=rag` 时，`slots.query` 可包含 LLM **改写后的检索文本**，用于提升向量检索命中率（如将口语化表达改写为标准政策术语）。
 
-**容错**：LLM 调用失败或 JSON 解析失败时，安全退化为 `primary=rag`（KNOWLEDGE_QUERY），不抛异常给上层。
+**容错与重试**：
+- **JSON 格式重试**：当模型不支持 `response_format={"type": "json_object"}`（抛出 `BadRequestError`）时，系统会自动记录警告并**不带格式限制进行重试**，确保在不同模型间的兼容性。
+- **解析兜底**：LLM 调用彻底失败或 JSON 解析失败时，安全退化为 `primary=rag`（KNOWLEDGE_QUERY），不抛异常给上层。
 
 提示词定义在 [`services/domain/intent/prompts.py`](../../services/domain/intent/prompts.py) 的 `INTENT_JSON_SYSTEM`。
 

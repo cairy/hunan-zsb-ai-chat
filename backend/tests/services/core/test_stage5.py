@@ -68,17 +68,19 @@ def test_validate_config_production_cloud_requires_milvus(monkeypatch):
 
 
 def test_health_includes_vector_store(monkeypatch):
-    async def fake_get_stats():
-        return {
+    from unittest.mock import AsyncMock
+    from services.knowledge.documents_admin import DocumentManagementService
+
+    fake_ks = AsyncMock()
+    fake_ks.get_stats = AsyncMock(
+        return_value={
             "vector_count": 3,
             "health_status": "healthy",
             "score_threshold": 0.5,
         }
-
-    monkeypatch.setattr(
-        main_module.app.state.document_management_service.knowledge_service,
-        "get_stats",
-        fake_get_stats,
+    )
+    main_module.app.state.document_management_service = DocumentManagementService(
+        knowledge_service=fake_ks,
     )
 
     client = TestClient(main_module.app)
